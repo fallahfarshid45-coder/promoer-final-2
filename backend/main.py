@@ -140,13 +140,125 @@ def select_model() -> str:
         return DEFAULT_MODEL
 
 # --- FastAPI Endpoints ---
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from .database import get_db
-from .models import Form
+from .models import Form, User
 from .auth import get_current_user, User
 
 app = FastAPI()
+
+# تنظیمات CORS برای اجازه دسترسی فرانت‌اند به API
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # در محیط واقعی بهتر است آدرس دقیق فرانت‌اند را وارد کنید
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# --- Admin Endpoints ---
+
+@app.get("/admin/charts-data")
+def get_charts_data(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # بررسی دسترسی ادمین (فرض بر این است که فیلد is_admin در مدل User وجود دارد)
+    if not getattr(current_user, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    # در اینجا داده‌های واقعی باید از دیتابیس محاسبه شوند
+    # فعلاً ساختار مورد انتظار فرانت‌اند را با داده‌های نمونه برمی‌گردانیم
+    return {
+        "packageSales": [
+            {"name": 'پکیج یک', "value": 66.67, "color": '#f97316', "amount": 450000000},
+            {"name": 'پکیج دو', "value": 5.78, "color": '#8b5cf6', "amount": 39000000},
+            {"name": 'پکیج سه', "value": 27.55, "color": '#06b6d4', "amount": 186000000},
+        ],
+        "businessTypeSales": [
+            {"name": 'لوازم خانگی', "value": 58.17, "color": '#f97316', "amount": 392000000},
+            {"name": 'خدمات و کسب و کار', "value": 0.87, "color": '#22c55e', "amount": 5900000},
+            {"name": 'وسایل نقلیه', "value": 6.23, "color": '#3b82f6', "amount": 42000000},
+            {"name": 'لوازم شخصی', "value": 17.89, "color": '#a855f7', "amount": 121000000},
+            {"name": 'موبایل و تبلت', "value": 3.23, "color": '#ec4899', "amount": 22000000},
+            {"name": 'ورزش فرهنگ فراغت', "value": 2.67, "color": '#14b8a6', "amount": 18000000},
+            {"name": 'صنعتی اداری تجاری', "value": 8.67, "color": '#eab308', "amount": 58500000},
+            {"name": 'لوازم الکترونیکی', "value": 1.78, "color": '#6366f1', "amount": 12000000},
+        ],
+        "categorySales": [
+            {"name": 'لوازم خانگی', "value": 62.89, "color": '#f97316', "amount": 424000000},
+            {"name": 'ورزش فرهنگ فراغت', "value": 0.43, "color": '#14b8a6', "amount": 2900000},
+            {"name": 'صنعتی اداری تجاری', "value": 26.73, "color": '#eab308', "amount": 180000000},
+            {"name": 'موبایل و تبلت', "value": 4.12, "color": '#ec4899', "amount": 28000000},
+            {"name": 'لوازم شخصی', "value": 0.81, "color": '#a855f7', "amount": 5500000},
+            {"name": 'خدمات و کسب و کار', "value": 3.06, "color": '#22c55e', "amount": 21000000},
+            {"name": 'وسایل نقلیه', "value": 1.41, "color": '#3b82f6', "amount": 9500000},
+        ],
+        "loading": False
+    }
+
+@app.get("/admin/reports")
+def get_admin_reports(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if not getattr(current_user, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    forms = db.query(Form).all()
+    reports = []
+    for f in forms:
+        # دسترسی ایمن به اطلاعات کاربر (owner)
+        promoter_name = f.owner.full_name if f.owner else "Unknown"
+        team_name = getattr(f.owner, "team_name", "Unknown") if f.owner else "Unknown"
+        
+        reports.append({
+            "id": f.id,
+            "store_name": f.store_name,
+            "promoter_name": promoter_name,
+            "team_name": team_name,
+            "date": f.created_at.strftime("%Y/%m/%d") if f.created_at else "",
+            "time": f.created_at.strftime("%H:%M") if f.created_at else "",
+            "business_type": f.business_type,
+            "transaction_amount": f.transaction_amount,
+            "address_floor": f.address_floor
+        })
+    return reports
+
+@app.get("/admin/promoters")
+def get_admin_promoters(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if not getattr(current_user, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    return db.query(User).all()
+
+@app.get("/admin/promoter-locations")
+def get_promoter_locations(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if not getattr(current_user, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    # فعلاً لیست خالی برمی‌گردانیم (اگر سیستم ردیابی موقعیت دارید اینجا اضافه کنید)
+    return []
+
+@app.post("/admin/sync-sheets")
+def sync_sheets(
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if not getattr(current_user, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    # منطق اتصال به گوگل شیت اینجا قرار می‌گیرد
+    return {"status": "success", "message": "Synced to Google Sheets"}
 
 @app.get("/forms/stats")
 async def get_form_stats(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):

@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from models import init_db, SessionLocal, Promoter, Report, Task, Notification, LocationHistory
-from auth import authenticate_user, create_access_token, get_password_hash, get_current_user
+from auth import authenticate_user, create_access_token, get_password_hash, get_current_user, get_db
 import os
 import shutil
 import uuid
@@ -1608,5 +1608,44 @@ def export_reports_pdf(
         )
     finally:
         db.close()
+
+@app.get("/admin/charts-data")
+def get_charts_data(
+    current_user: Promoter = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    # در اینجا می‌توانید با استفاده از sqlalchemy داده‌های واقعی را از جدول reports استخراج کنید
+    # فعلاً داده‌های نمونه را برمی‌گردانیم تا فرانت‌اند بدون خطا کار کند
+    
+    return {
+        "packageSales": [
+            {"name": 'پکیج یک', "value": 66.67, "color": '#f97316', "amount": 450000000},
+            {"name": 'پکیج دو', "value": 5.78, "color": '#8b5cf6', "amount": 39000000},
+            {"name": 'پکیج سه', "value": 27.55, "color": '#06b6d4', "amount": 186000000},
+        ],
+        "businessTypeSales": [
+            {"name": 'لوازم خانگی', "value": 58.17, "color": '#f97316', "amount": 392000000},
+            {"name": 'خدمات و کسب و کار', "value": 0.87, "color": '#22c55e', "amount": 5900000},
+            {"name": 'وسایل نقلیه', "value": 6.23, "color": '#3b82f6', "amount": 42000000},
+            {"name": 'لوازم شخصی', "value": 17.89, "color": '#a855f7', "amount": 121000000},
+            {"name": 'موبایل و تبلت', "value": 3.23, "color": '#ec4899', "amount": 22000000},
+            {"name": 'ورزش فرهنگ فراغت', "value": 2.67, "color": '#14b8a6', "amount": 18000000},
+            {"name": 'صنعتی اداری تجاری', "value": 8.67, "color": '#eab308', "amount": 58500000},
+            {"name": 'لوازم الکترونیکی', "value": 1.78, "color": '#6366f1', "amount": 12000000},
+        ],
+        "categorySales": [
+            {"name": 'لوازم خانگی', "value": 62.89, "color": '#f97316', "amount": 424000000},
+            {"name": 'ورزش فرهنگ فراغت', "value": 0.43, "color": '#14b8a6', "amount": 2900000},
+            {"name": 'صنعتی اداری تجاری', "value": 26.73, "color": '#eab308', "amount": 180000000},
+            {"name": 'موبایل و تبلت', "value": 4.12, "color": '#ec4899', "amount": 28000000},
+            {"name": 'لوازم شخصی', "value": 0.81, "color": '#a855f7', "amount": 5500000},
+            {"name": 'خدمات و کسب و کار', "value": 3.06, "color": '#22c55e', "amount": 21000000},
+            {"name": 'وسایل نقلیه', "value": 1.41, "color": '#3b82f6', "amount": 9500000},
+        ],
+        "loading": False
+    }
 
 
