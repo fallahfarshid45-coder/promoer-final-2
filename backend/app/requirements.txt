@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+python-multipart
+PyJWT
+passlib[bcrypt]
+gspread
+google-auth
+sqlalchemy
+pydantic
+python-dotenv
+openpyxl
+reportlab
